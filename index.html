@@ -1,0 +1,140 @@
+<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width"><title>Crazy Horse · VR46</title>
+<style>body{margin:0;background:#20232a;color:white;font:16px system-ui}nav{position:absolute;top:15px;left:15px}button{background:#ffdb23;border:none;border-radius:20px;padding:12px 18px;font-weight:bold;cursor:pointer}footer{position:absolute;bottom:15px;left:15px}body{overflow:hidden;background:#080419}#sky{position:fixed;inset:0;width:100%;height:100%;z-index:-1}nav{display:flex;flex-wrap:wrap;gap:5px;z-index:2}footer{bottom:111px;font-size:12px;text-shadow:0 1px 5px black}iframe{position:fixed;left:15px;bottom:15px;width:min(410px,100% - 30px);height:86px;border:0;border-radius:12px;background:#141124;z-index:2}button:hover{background:white}@media(max-width:600px){button{padding:8px;font-size:11px}footer{font-size:10px}}@media(max-height:550px){iframe{width:265px}footer{display:none}}</style>
+<canvas id="sky" aria-hidden="true"></canvas>
+<script>const sky=document.querySelector('#sky'),ctx=sky.getContext('2d')
+function paint(){
+ const W=sky.width=Math.min(1450,innerWidth),H=sky.height=Math.min(1100,innerHeight)
+ let seed=4629
+ const rand=()=> (seed=seed*16807%2147483647)/2147483647
+ const grid=Float32Array.from({length:65536},rand)
+ function noise(x,y){
+  let i=Math.floor(x),j=Math.floor(y),k=i+j*256,u=x-i,v=y-j
+  u*=u*(3-2*u);v*=v*(3-2*v)
+  return (grid[k&65535]*(1-u)+grid[k+1&65535]*u)*(1-v)+(grid[k+256&65535]*(1-u)+grid[k+257&65535]*u)*v
+ }
+ const img=ctx.createImageData(W,H),pix=img.data
+ for(let y=0,p=0;y<H;y++)for(let x=0;x<W;x++){
+  const a=x/W-.5,b=y/H-.5,r=Math.hypot(a,b),t=Math.atan2(b,a)+5*r
+  let u=6*r*Math.cos(t),v=6*r*Math.sin(t),f=0
+  u+=1.3*noise(u+5,v);v+=1.4*noise(u,v+8)
+  for(let m=.56;m>.006;m*=.55){f+=m*(noise(u,v)-.5);u*=2.07;v*=2.07}
+  const wave=Math.sin(t*3+f*6+2*r),q=Math.min(1,r*2.3)**2
+  const glow=q*(.14+.86*Math.exp(-Math.abs(wave+f)*3))*(.94+f*1.65)
+  const hue=t*2+f*5
+  pix[p++]=8+glow*(127+113*Math.sin(hue))
+  pix[p++]=4+glow*(69+66*Math.cos(hue+1.6))
+  pix[p++]=25+glow*(165+83*Math.cos(hue))
+  pix[p++]=255
+ }
+ ctx.putImageData(img,0,0)
+ for(let i=0;i<W*H/410;i++){
+  const x=rand()*W,y=rand()*H,k=rand()**12
+  ctx.fillStyle='rgba(225,242,255,'+(.24+.75*rand())+')'
+  ctx.beginPath();ctx.arc(x,y,.32+k,0,7);ctx.fill()
+  if(k>.91){ctx.fillRect(x-4,y,8,.55);ctx.fillRect(x,y-5,.55,10)}
+ }
+}
+paint()
+let timer
+addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(paint,220)})
+</script>
+<iframe title="DAI-KAI — Crazy Horse · SoundCloud" allow="autoplay" src="https://w.soundcloud.com/player/?url=https%3A%2F%2Fsoundcloud.com%2Fdai-kai-295701581%2Fdai-kai-crazy-horse-afterburn-kalimera-cyprus-102025&amp;auto_play=true&amp;color=%23ffbd00&amp;show_comments=false&amp;show_reposts=false&amp;show_teaser=false"></iframe>
+<script>
+let playing=false
+function linkPlayer(){
+ const widget=SC.Widget(document.querySelector('iframe')),events=SC.Widget.Events
+ widget.bind(events.READY,()=>widget.isPaused(paused=>playing=!paused))
+ widget.bind(events.PLAY,()=>playing=true)
+ widget.bind(events.PAUSE,()=>playing=false)
+ widget.bind(events.FINISH,()=>playing=false)
+ widget.bind(events.ERROR,()=>playing=false)
+}
+</script>
+<script async src="https://w.soundcloud.com/player/api.js" onload="linkPlayer()"></script>
+<nav><button id="pony">Без Коня</button><button id="toggle">Только каркас</button> <button id="over">Вид сверху</button> <button id="below">Вид снизу</button> <button id="home">Сброс</button></nav>
+<footer id="info">Загрузка 3D-модуля через интернет…</footer>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type=module>
+import * as T from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+let s=new T.Scene(),c=new T.PerspectiveCamera(36,1,.01,100),r=new T.WebGLRenderer({antialias:true,alpha:true})
+document.body.append(r.domElement)
+let ctrl=new OrbitControls(c,r.domElement)
+function resize(){r.setSize(innerWidth,innerHeight);c.aspect=innerWidth/innerHeight;c.updateProjectionMatrix()}
+resize();window.onresize=resize
+function reset(){ctrl.target.set(0,.70,0);c.position.set(.41,1.18,2.80).sub(ctrl.target).multiplyScalar(Math.max(1.16,.84/c.aspect,1+140/innerHeight)).add(ctrl.target);ctrl.update()}
+reset()
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
+const gen=new T.PMREMGenerator(r)
+s.environment=gen.fromScene(new RoomEnvironment(),.025).texture
+s.environmentIntensity=.75
+gen.dispose()
+r.toneMapping=T.NeutralToneMapping
+r.toneMappingExposure=1.08
+r.setPixelRatio(Math.min(1.6,devicePixelRatio))
+resize()
+s.environmentIntensity=.26
+r.shadowMap.enabled=true
+r.shadowMap.type=T.PCFShadowMap
+s.add(new T.HemisphereLight(0xfffaff,0xd1a984,.54))
+const key=new T.DirectionalLight(0xfff8ef,2.4)
+key.position.set(-1.2,3.0,3.25)
+key.target.position.set(0,.66,0)
+key.castShadow=true
+Object.assign(key.shadow.camera,{left:-1,right:1,bottom:-1,top:1,near:.1,far:7})
+key.shadow.camera.updateProjectionMatrix()
+key.shadow.mapSize.set(1536,1536)
+key.shadow.radius=6.0
+key.shadow.bias=-.00015
+key.shadow.normalBias=.002
+s.add(key,key.target)
+const fill=new T.DirectionalLight(0xfafaff,.83)
+fill.position.set(2,1.4,1.6)
+s.add(fill)
+const rim=new T.DirectionalLight(0xffede2,2.25)
+rim.position.set(1,2,-2.5)
+s.add(rim)
+new GLTFLoader().parse(await fetch('./CrazyHorse.glb').then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}),'',g=>{
+s.add(g.scene)
+g.scene.traverse(obj=>{
+ if(obj.isMesh){
+  obj.castShadow=true
+  obj.receiveShadow=true
+ }
+})
+const horse=g.scene.getObjectByName('CrazyHorse')
+const pony=document.querySelector('#pony')
+let withHorse=true
+pony.onclick=()=>{
+ withHorse=!withHorse
+ horse.visible=withHorse
+ pony.textContent=withHorse?'Без Коня':'С Конём'
+ if(withHorse&&!visible)toggle.click()
+}
+let visible=true
+toggle.onclick=()=>{visible=!visible;horse.visible=visible&&withHorse;g.scene.traverse(o=>{if(o.name.startsWith('Can'))o.visible=visible});toggle.textContent=visible?'Только каркас':'Показать банки'}
+below.onclick=()=>{ctrl.target.set(0,.21,0);c.position.set(.08,-1.32,.19).sub(ctrl.target).multiplyScalar(Math.max(1,.95/c.aspect)).add(ctrl.target);ctrl.update()}
+document.querySelector('#home').onclick=()=>{reset();g.scene.rotation.y=0;resume=performance.now()+1500}
+info.textContent='Вращайте мышью или пальцем · Колесо меняет масштаб'
+document.getElementById('over').onclick=()=>{
+ g.scene.rotation.y=0
+ ctrl.target.set(0,.82,0)
+ c.position.set(0,.82+Math.max(1.95,1.87/c.aspect),.0005)
+ ctrl.update()
+ resume=performance.now()+15000
+}
+let manual=false,resume=0,last=performance.now(),speed=0
+ctrl.addEventListener('start',()=>{manual=true;speed=0})
+ctrl.addEventListener('end',()=>{manual=false;resume=performance.now()+1500})
+r.setAnimationLoop(now=>{
+ const dt=Math.max(0,Math.min(.08,(now-last)/1000))
+ last=now
+ if(playing&&!manual&&now>=resume){
+  speed+=(1-speed)*(1-Math.exp(-dt*3))
+  g.scene.rotation.y=(g.scene.rotation.y+speed*dt*Math.PI/12)%(2*Math.PI)
+ }else speed=0
+ r.render(s,c)
+})
+})
+</script>
