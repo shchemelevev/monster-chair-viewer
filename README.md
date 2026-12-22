@@ -1,4 +1,4 @@
-# Crazy Horse · VR46
+# Crazy Horse
 
 [Открыть интерактивную сцену](https://shchemelevev.github.io/monster-chair-viewer/)
 
