@@ -38,23 +38,62 @@ paint()
 let timer
 addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(paint,220)})
 </script>
-<iframe title="DAI-KAI — Crazy Horse · SoundCloud" allow="autoplay" src="https://w.soundcloud.com/player/?url=https%3A%2F%2Fsoundcloud.com%2Fdai-kai-295701581%2Fdai-kai-crazy-horse-afterburn-kalimera-cyprus-102025&amp;auto_play=true&amp;color=%23ffbd00&amp;show_comments=false&amp;show_reposts=false&amp;show_teaser=false"></iframe>
+<iframe title="DAI-KAI — Crazy Horse · SoundCloud" allow="autoplay" src="https://w.soundcloud.com/player/?url=https%3A%2F%2Fsoundcloud.com%2Fdai-kai-295701581%2Fdai-kai-crazy-horse-afterburn-kalimera-cyprus-102025&amp;auto_play=false&amp;color=%23ffbd00&amp;show_comments=false&amp;show_reposts=false&amp;show_teaser=false"></iframe>
+<style>
+body:not(.live) :is(nav,footer,canvas:not(#sky),iframe){visibility:hidden}
+#intro{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:radial-gradient(ellipse,#0c041fcf,transparent 76%);z-index:5}
+.live #intro{display:none}
+#intro h1{font:italic 950 clamp(39px,10vw,112px)/.92 system-ui;letter-spacing:-.07em;margin:16px 0 32px;text-transform:uppercase;text-shadow:0 6px 40px #370060}
+#intro strong{color:#ffdc24;letter-spacing:.28em;font-size:13px}
+#intro button{margin:0 auto;font-size:19px;padding:16px 48px;border-radius:40px;box-shadow:0 0 45px #ffd92444}
+#intro p{font-size:14px;letter-spacing:.05em}
+#meter{width:min(68vw,340px);margin:0 auto;height:5px;border-radius:6px;overflow:hidden;background:#ffffff30}
+#fill{height:100%;background:#ffdb23;width:0;transition:width .18s}
+</style>
+<section id="intro"><strong>DAI-KAI · VR46</strong><h1>Crazy Horse</h1>
+<div id="meter"><div id="fill"></div></div><p role="status" id="stage">Загрузка сцены…</p>
+<button id="launch" hidden>▶ Старт</button></section>
 <script>
-let playing=false
+let playing=false,started=false,ready3D=false,audioReady=false,widget,expired=false,failed=false
+const el=id=>document.getElementById(id),launch=el('launch'),stage=el('stage')
+function offer(){
+ if(!ready3D||failed||started)return
+ el('meter').hidden=true
+ stage.textContent=audioReady?'Со звуком · DAI-KAI — Crazy Horse':expired?'Сцена готова · SoundCloud пока недоступен':'Подключаем SoundCloud…'
+ launch.hidden=!audioReady&&!expired
+}
+setTimeout(()=>{expired=true;offer()},12000)
+function failLoad(){
+ if(ready3D)return
+ failed=true
+ el('meter').hidden=true
+ stage.textContent='Не удалось загрузить сцену'
+ launch.hidden=false
+ launch.textContent='Повторить'
+ launch.onclick=()=>location.reload()
+}
+function startTrack(){
+ widget.play()
+ setTimeout(()=>{if(!playing)el('info').textContent='Для музыки нажмите ▶ в плеере SoundCloud'},3500)
+}
+launch.onclick=()=>{
+ started=true
+ document.body.classList.add('live')
+ if(audioReady)startTrack()
+}
 function linkPlayer(){
- const widget=SC.Widget(document.querySelector('iframe')),events=SC.Widget.Events
- widget.bind(events.READY,()=>widget.isPaused(paused=>playing=!paused))
- widget.bind(events.PLAY,()=>playing=true)
- widget.bind(events.PAUSE,()=>playing=false)
- widget.bind(events.FINISH,()=>playing=false)
- widget.bind(events.ERROR,()=>playing=false)
+ widget=SC.Widget(document.querySelector('iframe'))
+ const events=SC.Widget.Events
+ widget.bind(events.READY,()=>{audioReady=true;offer();if(started)startTrack()})
+ widget.bind(events.PLAY,()=>{playing=true;el('info').textContent='Вращайте мышью или пальцем · Колесо меняет масштаб'})
+ for(const event of [events.PAUSE,events.FINISH,events.ERROR])widget.bind(event,()=>playing=false)
 }
 </script>
 <script async src="https://w.soundcloud.com/player/api.js" onload="linkPlayer()"></script>
 <nav><button id="pony">Без Коня</button><button id="toggle">Только каркас</button> <button id="over">Вид сверху</button> <button id="below">Вид снизу</button> <button id="home">Сброс</button></nav>
 <footer id="info">Загрузка 3D-модуля через интернет…</footer>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
-<script type=module>
+<script type=module onerror="failLoad()">
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
@@ -95,7 +134,7 @@ s.add(fill)
 const rim=new T.DirectionalLight(0xffede2,2.25)
 rim.position.set(1,2,-2.5)
 s.add(rim)
-new GLTFLoader().parse(await fetch('./CrazyHorse.glb').then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}),'',g=>{
+new GLTFLoader().load('./CrazyHorse.glb',g=>{
 s.add(g.scene)
 g.scene.traverse(obj=>{
  if(obj.isMesh){
@@ -127,7 +166,11 @@ document.getElementById('over').onclick=()=>{
 let manual=false,resume=0,last=performance.now(),speed=0
 ctrl.addEventListener('start',()=>{manual=true;speed=0})
 ctrl.addEventListener('end',()=>{manual=false;resume=performance.now()+1500})
+r.render(s,c)
+ready3D=true
+offer()
 r.setAnimationLoop(now=>{
+ if(!started){last=now;return}
  const dt=Math.max(0,Math.min(.08,(now-last)/1000))
  last=now
  if(playing&&!manual&&now>=resume){
@@ -136,5 +179,9 @@ r.setAnimationLoop(now=>{
  }else speed=0
  r.render(s,c)
 })
-})
+},e=>{
+ const pct=Math.min(100,Math.floor(100*e.loaded/(e.total||54440844)))
+ el('fill').style.width=pct+'%'
+ stage.textContent=pct===100?'Подготовка модели…':'Загрузка модели · '+pct+'%'
+},failLoad)
 </script>
